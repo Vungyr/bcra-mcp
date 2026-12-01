@@ -1,38 +1,38 @@
 # bcra-mcp
 
-Servidor MCP para consultar los datos del Banco Central desde Claude o cualquier otro cliente MCP. Dólar oficial, inflación, reservas, tasas y el resto de las más de 4000 series que publica el BCRA.
+Servidor MCP para consultar los datos del Banco Central de la República Argentina desde Claude o cualquier otro cliente MCP. Incluye dólar oficial, inflación, reservas, tasas y el resto de las más de 4000 series que publica el BCRA.
 
-Le preguntás algo como "¿el dólar oficial subió más o menos que la inflación este año?" y Claude usa este servidor para encontrar las series, traer los datos y hacer la cuenta. Las APIs del BCRA son públicas, no hace falta registrarse ni sacar un token.
+Por ejemplo, ante la pregunta "¿el dólar oficial subió más o menos que la inflación este año?", Claude usa este servidor para encontrar las series, obtener los datos y hacer el cálculo. Las APIs del BCRA son públicas y no requieren registro ni token.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/flujo-dark.svg">
-  <img src="docs/flujo-light.svg" alt="Recorrido de una pregunta, desde Claude hasta la API del BCRA y de vuelta">
+  <img src="docs/flujo-light.svg" alt="Recorrido de una consulta entre el usuario, Claude, Claude Code, bcra-mcp y la API del BCRA">
 </picture>
 
-## Qué trae
+## Qué incluye
 
-Cuatro tools, que son las que el modelo decide cuándo usar.
+Cuatro tools, que el modelo decide cuándo usar.
 
 | Tool | Qué hace |
 |---|---|
 | `buscar_variables` | Busca series por texto ("inflación", "reservas", "badlar") y devuelve su número |
-| `serie_variable` | Trae los valores de una serie entre dos fechas |
-| `cotizacion_moneda` | Cotización oficial de una moneda en un día. Si cae fin de semana o feriado, usa el último día hábil y lo avisa |
-| `comparar_variaciones` | Cuánto cambió cada serie en un período |
+| `serie_variable` | Devuelve los valores de una serie entre dos fechas |
+| `cotizacion_moneda` | Cotización oficial de una moneda en una fecha. Si es fin de semana o feriado, usa el último día hábil y lo indica |
+| `comparar_variaciones` | Calcula cuánto cambió cada serie en un período |
 
-También expone algunos resources (`bcra://variables/principales`, `bcra://variables/{id}`, `bcra://monedas` y `bcra://glosario`) y dos prompts armados, `resumen_mensual` y `dolar_vs_inflacion`.
+También expone cuatro resources (`bcra://variables/principales`, `bcra://variables/{id}`, `bcra://monedas` y `bcra://glosario`) y dos prompts, `resumen_mensual` y `dolar_vs_inflacion`.
 
-## Por qué no alcanza con restar
+## Cómo se comparan las series
 
-Las series no se comparan todas igual, y si las tratás igual los números dan mal.
+No todas las series se comparan de la misma forma, y tratarlas igual da resultados incorrectos.
 
-La inflación mensual se compone. Tres meses de 2 % no son 6 %, son 6,12 %. El dólar, las reservas y los índices se comparan en porcentaje entre el primer dato y el último. Las tasas van en puntos, porque si una tasa pasa de 30 % a 33 % subió 3 puntos, no 10 %. Y a los flujos diarios directamente no se les calcula variación.
+La inflación mensual se acumula de forma compuesta. Tres meses de 2 % dan 6,12 %, no 6 %. El dólar, las reservas y los índices se comparan en porcentaje entre el primer y el último dato. Las tasas se comparan en puntos porcentuales, porque una tasa que pasa de 30 % a 33 % sube 3 puntos, no 10 %. A los flujos diarios no se les calcula variación.
 
-`comparar_variaciones` mira qué tipo de serie es según lo que informa el BCRA, elige el método y en la respuesta dice cuál usó.
+`comparar_variaciones` identifica el tipo de serie según lo que informa el BCRA, elige el método e indica en la respuesta cuál usó.
 
 ## Instalación
 
-Necesitás [uv](https://docs.astral.sh/uv/).
+Requiere [uv](https://docs.astral.sh/uv/).
 
 ```bash
 git clone https://github.com/Vungyr/bcra-mcp.git
@@ -40,15 +40,15 @@ cd bcra-mcp
 uv sync
 ```
 
-Para sumarlo a Claude Code
+Para agregarlo a Claude Code
 
 ```bash
 claude mcp add --scope user bcra -- uv --directory /ruta/a/bcra-mcp run bcra-mcp
 ```
 
-En Windows corrélo desde `cmd`. PowerShell se come el `--` y el comando falla con `unknown option '--directory'`.
+En Windows, este comando debe ejecutarse desde `cmd`. PowerShell interpreta el `--` y el comando falla con `unknown option '--directory'`.
 
-Para Claude Desktop agregalo en `claude_desktop_config.json`
+Para Claude Desktop, agregar lo siguiente en `claude_desktop_config.json`
 
 ```json
 {
@@ -61,35 +61,35 @@ Para Claude Desktop agregalo en `claude_desktop_config.json`
 }
 ```
 
-Si lo querés por HTTP
+Para usarlo por HTTP
 
 ```bash
 uv run bcra-mcp --transport http --port 8000
 ```
 
-Queda escuchando en `http://127.0.0.1:8000/mcp`, con Streamable HTTP y sin estado, como pide la versión 2026-07-28 del protocolo.
+El servidor queda disponible en `http://127.0.0.1:8000/mcp`, con Streamable HTTP y sin estado, según la versión 2026-07-28 del protocolo.
 
 ## Desarrollo
 
 ```bash
-uv run pytest            # los tests simulan la API, no le pegan al BCRA
+uv run pytest            # los tests simulan la API, no consultan al BCRA
 uv run ruff check .
-npx @modelcontextprotocol/inspector uv run bcra-mcp   # para probarlo a mano
+npx @modelcontextprotocol/inspector uv run bcra-mcp   # para probarlo manualmente
 ```
 
-## Algunas decisiones
+## Decisiones de diseño
 
-Usa el SDK oficial de MCP para Python en su versión 2.
+Usa el SDK oficial de MCP para Python, versión 2.
 
-La API del BCRA limita los pedidos por IP, así que guardo el catálogo de variables 6 horas y los datos 15 minutos en memoria.
+La API del BCRA limita la cantidad de pedidos por IP, por eso el catálogo de variables se guarda en memoria durante 6 horas y los datos durante 15 minutos.
 
-Cuando el modelo pide algo mal (una fecha invertida, una serie que no existe) la tool devuelve un error con un mensaje que le dice qué corregir, para que lo arregle solo en el siguiente intento.
+Cuando el modelo hace un pedido inválido, como una fecha invertida o una serie inexistente, la tool devuelve un error que explica qué corregir, para que el modelo lo resuelva en el siguiente intento.
 
-Las series largas se cortan en los últimos 500 datos para no llenarle el contexto al modelo, y cada respuesta dice de dónde salen los números.
+Las series largas se limitan a los últimos 500 datos para no saturar el contexto del modelo, y cada respuesta indica la fuente de los datos.
 
-## De dónde salen los datos
+## Fuente de los datos
 
-De las APIs públicas del Banco Central de la República Argentina, Estadísticas monetarias v4.0 y Estadísticas cambiarias v1.0. Este proyecto no tiene relación con el BCRA.
+Los datos provienen de las APIs públicas del Banco Central de la República Argentina, Estadísticas monetarias v4.0 y Estadísticas cambiarias v1.0. Este proyecto no tiene relación con el BCRA.
 
 ## Licencia
 
