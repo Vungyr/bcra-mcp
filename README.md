@@ -1,5 +1,7 @@
 # bcra-mcp
 
+[![CI](https://github.com/Vungyr/bcra-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/Vungyr/bcra-mcp/actions/workflows/ci.yml)
+
 Servidor MCP para consultar los datos del Banco Central de la República Argentina desde Claude o cualquier otro cliente MCP. Incluye dólar oficial, inflación, reservas, tasas y el resto de las más de 4000 series que publica el BCRA.
 
 Por ejemplo, ante la pregunta "¿el dólar oficial subió más o menos que la inflación este año?", Claude usa este servidor para encontrar las series, obtener los datos y hacer el cálculo. Las APIs del BCRA son públicas y no requieren registro ni token.
@@ -68,6 +70,16 @@ uv run bcra-mcp --transport http --port 8000
 ```
 
 El servidor queda disponible en `http://127.0.0.1:8000/mcp`, con Streamable HTTP y sin estado, según la versión 2026-07-28 del protocolo.
+
+## Cómo usarlo
+
+No hace falta llamar a las tools a mano. Se le pregunta a Claude en lenguaje natural y Claude decide qué tools usar y en qué orden. Ante "¿cuánto subió el dólar oficial en los últimos tres meses?":
+
+1. `buscar_variables` encuentra el número de la serie del dólar.
+2. `comparar_variaciones` trae los datos del período y calcula la variación con el método que corresponde.
+3. Claude responde con el resultado, el método usado y la fuente.
+
+Para comprobar que el servidor está conectado en Claude Code, el comando `/mcp` debe mostrar `bcra` como conectado.
 
 ## Desarrollo
 
