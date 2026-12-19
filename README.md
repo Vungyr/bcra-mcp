@@ -1,14 +1,17 @@
 # bcra-mcp
 
+<!-- mcp-name: io.github.Vungyr/bcra-mcp -->
+
 [![CI](https://github.com/Vungyr/bcra-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/Vungyr/bcra-mcp/actions/workflows/ci.yml)
+[![PyPI](https://img.shields.io/pypi/v/bcra-mcp)](https://pypi.org/project/bcra-mcp/)
 
 Servidor MCP para consultar los datos del Banco Central de la República Argentina desde Claude o cualquier otro cliente MCP. Incluye dólar oficial, inflación, reservas, tasas y el resto de las más de 4000 series que publica el BCRA.
 
 Por ejemplo, ante la pregunta "¿el dólar oficial subió más o menos que la inflación este año?", Claude usa este servidor para encontrar las series, obtener los datos y hacer el cálculo. Las APIs del BCRA son públicas y no requieren registro ni token.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/flujo-dark.svg">
-  <img src="docs/flujo-light.svg" alt="Recorrido de una consulta entre el usuario, Claude, Claude Code, bcra-mcp y la API del BCRA">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Vungyr/bcra-mcp/main/docs/flujo-dark.svg">
+  <img src="https://raw.githubusercontent.com/Vungyr/bcra-mcp/main/docs/flujo-light.svg" alt="Recorrido de una consulta entre el usuario, Claude, Claude Code, bcra-mcp y la API del BCRA">
 </picture>
 
 ## Qué incluye
@@ -34,21 +37,15 @@ La inflación mensual se acumula de forma compuesta. Tres meses de 2 % dan 6,12 
 
 ## Instalación
 
-Requiere [uv](https://docs.astral.sh/uv/).
-
-```bash
-git clone https://github.com/Vungyr/bcra-mcp.git
-cd bcra-mcp
-uv sync
-```
+Requiere [uv](https://docs.astral.sh/uv/). El paquete está en PyPI, así que no hace falta clonar el repositorio.
 
 Para agregarlo a Claude Code
 
 ```bash
-claude mcp add --scope user bcra -- uv --directory /ruta/a/bcra-mcp run bcra-mcp
+claude mcp add --scope user bcra -- uvx bcra-mcp
 ```
 
-En Windows, este comando debe ejecutarse desde `cmd`. PowerShell interpreta el `--` y el comando falla con `unknown option '--directory'`.
+En Windows, este comando debe ejecutarse desde `cmd`. PowerShell interpreta el `--` y el comando falla.
 
 Para Claude Desktop, agregar lo siguiente en `claude_desktop_config.json`
 
@@ -56,8 +53,8 @@ Para Claude Desktop, agregar lo siguiente en `claude_desktop_config.json`
 {
   "mcpServers": {
     "bcra": {
-      "command": "uv",
-      "args": ["--directory", "/ruta/a/bcra-mcp", "run", "bcra-mcp"]
+      "command": "uvx",
+      "args": ["bcra-mcp"]
     }
   }
 }
@@ -66,7 +63,7 @@ Para Claude Desktop, agregar lo siguiente en `claude_desktop_config.json`
 Para usarlo por HTTP
 
 ```bash
-uv run bcra-mcp --transport http --port 8000
+uvx bcra-mcp --transport http --port 8000
 ```
 
 El servidor queda disponible en `http://127.0.0.1:8000/mcp`, con Streamable HTTP y sin estado, según la versión 2026-07-28 del protocolo.
@@ -84,10 +81,15 @@ Para comprobar que el servidor está conectado en Claude Code, el comando `/mcp`
 ## Desarrollo
 
 ```bash
+git clone https://github.com/Vungyr/bcra-mcp.git
+cd bcra-mcp
+uv sync
 uv run pytest            # los tests simulan la API, no consultan al BCRA
 uv run ruff check .
 npx @modelcontextprotocol/inspector uv run bcra-mcp   # para probarlo manualmente
 ```
+
+Para publicar una versión se actualiza el número en `pyproject.toml`, `src/bcra_mcp/__init__.py` y `server.json`, y se sube un tag `vX.Y.Z`. El workflow `publicar.yml` corre los tests, sube el paquete a PyPI y lo registra en el MCP Registry.
 
 ## Decisiones de diseño
 
